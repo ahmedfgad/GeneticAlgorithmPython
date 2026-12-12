@@ -600,8 +600,10 @@ class ParentSelection:
                         # There is only a single solution with the maximum crowding distance. Just select it.
                         selected_parent_index = current_indices_unique[solutions_crowding_distance.index(max_crowding_distance)]
                     else:
-                        # If the crowding distance is equal across multiple solutions, select a solution randomly as a parent.
-                        selected_parent_index = self.numpy_random_generator.choice(current_indices_unique)
+                        # If several solutions share the maximum crowding distance, select one of them randomly as a parent.
+                        tied_indices = [sol_idx for sol_idx, dist in zip(current_indices_unique, solutions_crowding_distance)
+                                        if dist == max_crowding_distance]
+                        selected_parent_index = self.numpy_random_generator.choice(tied_indices)
 
             # Insert the selected parent index.
             parents_indices.append(selected_parent_index)

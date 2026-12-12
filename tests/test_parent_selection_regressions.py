@@ -212,3 +212,29 @@ def test_probability_selection_preserves_python_integer_fitness(selection):
 
     assert indices.shape == (2,)
     numpy.testing.assert_array_equal(parents, ga_instance.population[indices])
+
+
+def test_tournament_nsga2_tie_break_only_among_largest_crowding_distance(monkeypatch):
+    ga_instance = pygad.GA(num_generations=1,
+                           num_parents_mating=2,
+                           fitness_func=fitness_func,
+                           initial_population=[[1, 2], [3, 4], [5, 6], [7, 8]],
+                           parent_selection_type="tournament_nsga2",
+                           K_tournament=3,
+                           mutation_type=None,
+                           random_seed=17,
+                           suppress_warnings=True)
+    # All four rows are on one front. Rows 0 and 1 are the boundaries
+    # (infinite crowding distance); rows 2 and 3 have a finite distance.
+    fitness = numpy.array([[0., 3.], [3., 0.], [1., 2.], [2., 1.]])
+    monkeypatch.setattr(ga_instance, 'numpy_random_generator', Mock(wraps=ga_instance.numpy_random_generator))
+    monkeypatch.setattr(ga_instance.numpy_random_generator, "randint",
+                        lambda low, high, size: numpy.tile([0, 1, 2], (size[0], 1)))
+
+    parents, parents_indices = ga_instance.tournament_selection_nsga2(
+        fitness=fitness, num_parents=300)
+
+    # Row 2 has a smaller crowding distance than rows 0 and 1, so it must
+    # never win; the tie between rows 0 and 1 is broken at random.
+    assert set(parents_indices.tolist()) == {0, 1}
+    numpy.testing.assert_array_equal(parents, ga_instance.population[parents_indices])
