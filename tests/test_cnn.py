@@ -1,5 +1,6 @@
 import pygad.cnn
 import numpy
+import pytest
 
 def test_cnn_layers_and_model():
     """Test pygad.cnn layers and Model class."""
@@ -43,6 +44,24 @@ def test_cnn_layers_and_model():
     assert weights_vector.ndim == 1
     
     print("test_cnn_layers_and_model passed.")
+
+
+@pytest.mark.parametrize("layer_class", [pygad.cnn.AveragePooling2D,
+                                         pygad.cnn.MaxPooling2D])
+@pytest.mark.parametrize("size, pool_size, stride, expected",
+                         [(5, 2, 2, 2), (4, 2, 1, 3), (6, 2, 2, 3), (7, 3, 2, 3)])
+def test_pooling_output_size(layer_class, size, pool_size, stride, expected):
+    """A pooling layer has one output value per window that fits in its input."""
+    model_input = pygad.cnn.Input2D(input_shape=(size, size, 1))
+    layer = layer_class(pool_size=pool_size, previous_layer=model_input, stride=stride)
+    last_layer = pygad.cnn.Flatten(previous_layer=layer)
+
+    pygad.cnn.Model(last_layer=last_layer).feed_sample(numpy.ones((size, size, 1)))
+
+    assert layer.layer_output_size == (expected, expected, 1)
+    numpy.testing.assert_array_equal(layer.layer_output,
+                                     numpy.ones((expected, expected, 1)))
+
 
 if __name__ == "__main__":
     test_cnn_layers_and_model()
