@@ -459,8 +459,8 @@ class AveragePooling2D(CustomLogger):
         self.layer_input_size = self.previous_layer.layer_output_size
 
         # Size of the output from the layer.
-        self.layer_output_size = (numpy.uint16((self.previous_layer.layer_output_size[0] - self.pool_size + 1)/stride + 1), 
-                                  numpy.uint16((self.previous_layer.layer_output_size[1] - self.pool_size + 1)/stride + 1), 
+        self.layer_output_size = ((self.previous_layer.layer_output_size[0] - self.pool_size) // stride + 1,
+                                  (self.previous_layer.layer_output_size[1] - self.pool_size) // stride + 1,
                                   self.previous_layer.layer_output_size[-1])
 
         # The layer_output attribute holds the latest output from the layer.
@@ -477,8 +477,8 @@ class AveragePooling2D(CustomLogger):
         """
 
         # Preparing the output of the pooling operation.
-        pool_out = numpy.zeros((numpy.uint16((input2D.shape[0]-self.pool_size+1)/self.stride+1),
-                                numpy.uint16((input2D.shape[1]-self.pool_size+1)/self.stride+1),
+        pool_out = numpy.zeros(((input2D.shape[0] - self.pool_size) // self.stride + 1,
+                                (input2D.shape[1] - self.pool_size) // self.stride + 1,
                                 input2D.shape[-1]))
         for map_num in range(input2D.shape[-1]):
             r2 = 0
@@ -545,8 +545,8 @@ class MaxPooling2D(CustomLogger):
         self.layer_input_size = self.previous_layer.layer_output_size
 
         # Size of the output from the layer.
-        self.layer_output_size = (numpy.uint16((self.previous_layer.layer_output_size[0] - self.pool_size + 1)/stride + 1), 
-                                  numpy.uint16((self.previous_layer.layer_output_size[1] - self.pool_size + 1)/stride + 1), 
+        self.layer_output_size = ((self.previous_layer.layer_output_size[0] - self.pool_size) // stride + 1,
+                                  (self.previous_layer.layer_output_size[1] - self.pool_size) // stride + 1,
                                   self.previous_layer.layer_output_size[-1])
 
         # The layer_output attribute holds the latest output from the layer.
@@ -563,8 +563,8 @@ class MaxPooling2D(CustomLogger):
         """
         
         # Preparing the output of the pooling operation.
-        pool_out = numpy.zeros((numpy.uint16((input2D.shape[0]-self.pool_size+1)/self.stride+1),
-                                numpy.uint16((input2D.shape[1]-self.pool_size+1)/self.stride+1),
+        pool_out = numpy.zeros(((input2D.shape[0] - self.pool_size) // self.stride + 1,
+                                (input2D.shape[1] - self.pool_size) // self.stride + 1,
                                 input2D.shape[-1]))
         for map_num in range(input2D.shape[-1]):
             r2 = 0
