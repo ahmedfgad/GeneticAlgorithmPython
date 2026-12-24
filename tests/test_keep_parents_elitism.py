@@ -127,3 +127,31 @@ if __name__ == "__main__":
     test_suppress_warnings_honored()
     test_explicit_minus_one_with_elitism_warns()
     print("\nAll tests passed!")
+
+
+@pytest.mark.parametrize("mutation_type", ["random", "swap"])
+def test_kept_parents_not_mutated_without_crossover(mutation_type):
+    """
+    With crossover disabled the offspring are copies of the parents. Mutating
+    them must not change the parents kept in the next generation.
+    """
+    parents_history = []
+
+    def on_parents(ga_instance, selected_parents):
+        parents_history.append(selected_parents.copy())
+
+    ga_instance = make_ga(num_generations=1,
+                          keep_elitism=0,
+                          keep_parents=-1,
+                          crossover_type=None,
+                          mutation_type=mutation_type,
+                          on_parents=on_parents)
+    ga_instance.run()
+
+    numpy.testing.assert_array_equal(ga_instance.population[:num_parents_mating],
+                                     parents_history[0])
+    expected_fitness = [fitness_func(ga_instance, solution, idx)
+                        for idx, solution in enumerate(ga_instance.population)]
+    numpy.testing.assert_allclose(ga_instance.last_generation_fitness,
+                                  expected_fitness)
+    print("test_kept_parents_not_mutated_without_crossover passed.")
