@@ -25,7 +25,7 @@ def _to_min_fitness(fitness):
 
 
 def _drop_dominated_under_min(points):
-    """Drop dominated rows under minimization. Keeps input order."""
+    """Drop dominated and duplicate rows under minimization. Keep input order."""
     n = points.shape[0]
     keep = numpy.ones(n, dtype=bool)
     for i in range(n):
@@ -34,9 +34,12 @@ def _drop_dominated_under_min(points):
         for j in range(n):
             if i == j or not keep[j]:
                 continue
-            if numpy.all(points[j] <= points[i]) and numpy.any(points[j] < points[i]):
-                keep[i] = False
-                break
+            if numpy.all(points[j] <= points[i]):
+                # Equal rows cover the same box, even when created by
+                # clipping in the WFG recursion. Keep the first copy.
+                if j < i or numpy.any(points[j] < points[i]):
+                    keep[i] = False
+                    break
     return points[keep]
 
 

@@ -44,6 +44,24 @@ def test_hypervolume_drops_dominated_solutions():
     assert hv_clean == pytest.approx(hv_with_dominated, abs=1e-9)
 
 
+@pytest.mark.parametrize("fitness, expected", [
+    ([[3, 4], [3, 4], [3, 4]], 12.0),
+    # The last two boxes have identical intersections with the first.
+    ([[1, 1, 2], [2, 3, 1], [3, 2, 1]], 9.0),
+])
+def test_hypervolume_avoids_duplicate_boxes(fitness, expected, monkeypatch):
+    # Check the work done for small fronts instead of timing a large one.
+    original = quality_indicators._hv_under_min
+
+    def check_front(points, reference):
+        assert len(points) == len(numpy.unique(points, axis=0))
+        return original(points, reference)
+
+    monkeypatch.setattr(quality_indicators, "_hv_under_min", check_front)
+    reference = numpy.zeros(len(fitness[0]))
+    assert quality_indicators.hypervolume(fitness, reference) == pytest.approx(expected)
+
+
 def test_hypervolume_rejects_reference_point_inside_front():
     # The reference point must be strictly worse than every solution.
     fitness = numpy.array([[-1.0, -2.0], [-3.0, -1.0]])
