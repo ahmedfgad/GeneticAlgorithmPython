@@ -152,6 +152,44 @@ def test_sus_selected_parents_do_not_alias_the_population():
     numpy.testing.assert_array_equal(ga_instance.population, original)
 
 
+@pytest.mark.parametrize("dtype,scale,offset", [
+    (numpy.int8, 15, 0),
+    (numpy.int64, 2**60 - 1, 0),
+    (numpy.int64, 1, 2**62),
+    (numpy.float16, 2.0**12, 0),
+    (numpy.float32, 2.0**124, 0),
+    (numpy.float64, 2.0**1020, 0),
+    pytest.param(object, 10**360, -10**360, id="large-int-and-float"),
+])
+def test_nsga2_crowding_distance_preserves_parent_order(dtype, scale, offset):
+    # These six solutions form one front. The two boundaries and the
+    # solution with the widest gap between its neighbors should survive.
+    fitness = numpy.array([[offset + x * scale, offset - x * scale]
+                           for x in (-8, -7, -3, 1, 3, 8)], dtype=dtype)
+    if dtype is object:
+        # Mix a floating-point zero with integers beyond the float range.
+        fitness[3, 0] = 0.0
+
+    ga_instance = pygad.GA(num_generations=1,
+                           num_parents_mating=3,
+                           fitness_func=fitness_func,
+                           initial_population=[[i, i] for i in range(6)],
+                           parent_selection_type="nsga2",
+                           mutation_type=None,
+                           suppress_warnings=True)
+
+    with numpy.errstate(over="raise", invalid="raise"):
+        _, indices = ga_instance.select_parents(fitness, 3)
+        _, distances, _, _ = ga_instance.crowding_distance(
+            ga_instance.pareto_fronts[0], fitness)
+
+    numpy.testing.assert_array_equal(indices, [0, 5, 2])
+    # For each objective the interior gaps are 5, 8, 6 and 7 out of 16.
+    by_index = sorted(distances, key=lambda row: row[0])
+    numpy.testing.assert_allclose([row[1] for row in by_index],
+                                  [numpy.inf, 5 / 8, 1, 6 / 8, 7 / 8, numpy.inf])
+
+
 @pytest.mark.parametrize("selection", ["rws", "sus"])
 @pytest.mark.parametrize("dtype,value", [
     (numpy.int64, 2**62),

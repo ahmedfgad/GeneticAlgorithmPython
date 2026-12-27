@@ -1,5 +1,16 @@
+from fractions import Fraction
+
 import numpy
 import pygad
+
+
+def _crowding_values(column):
+    # Subtract as Python numbers so integers cannot wrap or lose low bits
+    # through a conversion to float before subtraction.
+    if column.dtype != object:
+        return column.tolist()
+
+    return [v.item() if isinstance(v, numpy.generic) else v for v in column]
 
 
 class NSGA2:
@@ -57,6 +68,7 @@ class NSGA2:
         # Loop through the objectives to calculate the crowding distance of each solution across all objectives.
         for obj_idx in range(pareto_front_no_indices.shape[1]):
             obj = pareto_front_no_indices[:, obj_idx]
+            values = _crowding_values(obj)
             # This variable has a nested list where each child list zips the following together:
                 # 1) The index of the objective value.
                 # 2) The objective value.
@@ -65,15 +77,7 @@ class NSGA2:
             obj = [list(element) for element in obj]
             # This variable is the sorted version where sorting is done by the objective value (second element).
             # Note that the first element is still the original objective index before sorting.
-            obj_sorted = sorted(obj, key=lambda x: x[1])
-
-            # Get the minimum and maximum values for the current objective.
-            obj_min_val = min(fitness[:, obj_idx])
-            obj_max_val = max(fitness[:, obj_idx])
-            denominator = obj_max_val - obj_min_val
-            # To avoid division by zero, set the denominator to a tiny value.
-            if denominator == 0:
-                denominator = 0.0000001
+            obj_sorted = sorted(obj, key=lambda x: values[x[0]])
 
             # Set the crowding distance to the first and last solutions (after being sorted) to infinity.
             inf_val = float('inf')
@@ -86,12 +90,27 @@ class NSGA2:
                 obj_crowding_dist_list.append(obj_sorted)
                 break
 
-            for idx in range(1, len(obj_sorted)-1):
-                # Calculate the crowding distance.
-                crowding_dist = obj_sorted[idx+1][1] - obj_sorted[idx-1][1]
-                crowding_dist = crowding_dist / denominator
-                # Insert the crowding distance back into the list to override the initial zero.
-                obj_sorted[idx][2] = crowding_dist
+            # Use the full population range even for a smaller front.
+            population = _crowding_values(fitness[:, obj_idx])
+            obj_min_val, obj_max_val = min(population), max(population)
+            values = [values[entry[0]] for entry in obj_sorted]
+            # Object arrays can mix floats with integers too large for a float.
+            if fitness.dtype == object:
+                operands = [obj_min_val, obj_max_val, *values]
+                if len({type(value) for value in operands}) > 1:
+                    obj_min_val, obj_max_val, *values = [
+                        Fraction(v) if isinstance(v, float) else v for v in operands]
+            denominator = obj_max_val - obj_min_val
+            if denominator == inf_val:
+                # Finite floats can span more than the largest float. Halving
+                # both endpoints before subtraction preserves the ratio.
+                denominator = obj_max_val / 2 - obj_min_val / 2
+                values = [value / 2 for value in values]
+
+            if denominator != 0:
+                for idx in range(1, len(obj_sorted)-1):
+                    gap = values[idx+1] - values[idx-1]
+                    obj_sorted[idx][2] = float(gap / denominator)
 
             # Sort the objective by the original index at index 0 of each child list.
             obj_sorted = sorted(obj_sorted, key=lambda x: x[0])
